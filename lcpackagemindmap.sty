@@ -1,0 +1,1046 @@
+% ==============================================================================
+% Pour des cartes mentales au format A4 dans le même style que lcpackage
+% Vous retrouverez : toute la palette, listes (\iitem...), \formuler/v/o/n/p,
+%  miniboxes \defi \thm \prop \voc + \methodo, boites de code prog / progSQL
+%  (version adaptee aux cases de la carte), macros maths (\R \C \N ...).
+%
+%  Ce qu'il y a de nouveaux en gros:
+%   - \cadre[id, couleur, [x,y]]{Titre}{Contenu} : cadre libre positionne en cm
+%     (repere de la carte, racine en (0,0)), relie seulement via \makeslink
+%   - environnement mmcode + \mmuse : permet d'utiliser prog / progSQL
+%     (verbatim) dans une case (un verbatim ne passe pas dans un argument)
+%   - \mmsetup{...} : largeurs des cases, rayons de la carte, taux de remplissage
+% ==============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{lcpackagemindmap}[2026/12/19 Carte mentale A4 paysage derivee de lcpackage]
+
+% Packages
+\RequirePackage[a4paper,landscape,margin=0cm]{geometry}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[french]{babel}
+\RequirePackage{amsmath, amssymb, amsfonts, bm}
+\RequirePackage{mathrsfs}
+\RequirePackage{tcolorbox}
+\RequirePackage{xcolor}
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.15}
+\RequirePackage{svg}
+\RequirePackage{graphicx}
+\RequirePackage{array}
+\RequirePackage{multicol}
+\RequirePackage{tikz}
+\usetikzlibrary{arrows, arrows.meta, patterns, calc, positioning, babel}
+\RequirePackage{lastpage}
+\RequirePackage[hidelinks]{hyperref}
+\RequirePackage{extarrows}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+\RequirePackage{inconsolata}
+\RequirePackage{cancel}
+\RequirePackage{stmaryrd}
+\RequirePackage{keystroke}
+\RequirePackage{tabularx}
+\RequirePackage{microtype}
+\RequirePackage{paracol}
+\RequirePackage{enumitem}
+\RequirePackage{circuitikz}
+\RequirePackage{soulutf8}
+\RequirePackage[g]{esvect}
+\RequirePackage{xstring}
+\RequirePackage{letltxmacro}
+\RequirePackage{etoolbox}
+\RequirePackage[scaled=0.92]{helvet} % \sffamily = Helvetica, maths inchangees
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+
+\RequirePackage{listings}
+\tcbuselibrary{skins, listings, breakable}
+
+% --- Couleurs ---
+\definecolor{mygreen}{RGB}{128,192,128}
+\definecolor{myhardred}{RGB}{148,49,49}
+\definecolor{mypurple}{RGB}{170,128,192}
+\definecolor{myred}{RGB}{192,128,128}
+\definecolor{myorange}{RGB}{230,173,85}
+\definecolor{mypink}{RGB}{192,128,168}
+\definecolor{mygray}{RGB}{76,76,76}
+\definecolor{verygray}{RGB}{26,26,26}
+\definecolor{violet}{RGB}{96,23,161}
+\definecolor{myBackground}{HTML}{1E1E1E}
+\definecolor{myText}{HTML}{D4D4D4}
+\definecolor{myKeyword}{HTML}{569CD6}
+\definecolor{myType}{HTML}{D19A66}
+\definecolor{myComment}{HTML}{6A9955}
+\definecolor{myString}{HTML}{CE9178}
+\definecolor{myNumber}{HTML}{B5CEA8}
+\definecolor{myFunction}{HTML}{DCDCAA}
+\definecolor{myLineNumbers}{HTML}{858585}
+\definecolor{boxheader}{HTML}{7A7A7A}
+\definecolor{boxbg}{HTML}{404040}
+\definecolor{sqlKeyword}{HTML}{569CD6}
+\definecolor{sqlString}{HTML}{D69D85}
+\definecolor{sqlComment}{HTML}{608B4E}
+\definecolor{mybrown}{RGB}{133,105,83}
+\definecolor{couleurhexa}{RGB}{160,15,176}
+\definecolor{pyFrameColor}{HTML}{7A7A7A}
+\definecolor{myBlue}{RGB}{50,148,255}
+\definecolor{mygrayblue}{RGB}{120,120,140}
+\definecolor{bluegraph}{HTML}{5B9BD5}
+\definecolor{orangegraph}{HTML}{ED7D31}
+\definecolor{purplegraph}{HTML}{9F5FCF}
+\definecolor{yellowgraph}{HTML}{FFCC29}
+\definecolor{redgraph}{HTML}{FF4747}
+
+% Couleur pour les liens
+\colorlet{mmgray}{mygray!45}
+
+%itemize
+\setlist[itemize,1]{label={-}, leftmargin=7pt, itemsep=-2pt, topsep=1pt, parsep=0pt}
+\newcommand{\iitem}{\par\vspace*{-2pt}\hangindent=8pt\hspace*{7pt}$\hookrightarrow$\hspace*{5pt}\ignorespaces}
+\newcommand{\iiitem}{\par\vspace*{-2pt}\hangindent=15pt\hspace*{14pt}$\circ$\hspace*{5pt}\ignorespaces}
+\newcommand{\iiiitem}{\par\vspace*{-2pt}\hangindent=22pt\hspace*{21pt}\textbullet\hspace*{5pt}\ignorespaces}
+\newcommand{\dashfill}{\leaders\hbox to 0.2em{\hss-\hss}\hfill}
+
+% pour faire des progs
+\newcommand{\pg}[1]{%
+  \tikz[baseline=(X.base)]
+    \node[fill=verygray, rounded corners=3pt, text=myText, font=\ttfamily,
+          inner xsep=2pt, inner ysep=2pt] (X) {#1};%
+}
+
+% Encadrer
+
+\newcommand{\mybox}[3][1.7pt]{%
+  \ifcsname \string\color@#2\endcsname
+    \colorlet{myboxcolor}{#2}%
+  \else
+    \definecolor{myboxcolor}{HTML}{#2}%
+  \fi
+  \tcbox[
+    colframe=myboxcolor,
+    colback=white,
+    boxrule=#1,
+    arc=2pt,
+    auto outer arc,
+    boxsep=0pt,
+    left=4pt, right=4pt, top=4pt, bottom=4pt,
+    nobeforeafter,
+    tcbox raise base
+  ]{\begin{tabular}{@{}c@{}}#3\end{tabular}}%
+}
+
+%Souligner
+\renewcommand{\u}[3][1pt]{%
+  \ifcsname \string\color@#2\endcsname
+    \setulcolor{#2}%
+  \else
+    \definecolor{myulcolor}{HTML}{#2}%
+    \setulcolor{myulcolor}%
+  \fi
+  \setul{0.5ex}{#1}%
+  \ul{#3}%
+}
+
+%Spécifique à un hachurage
+\newcommand{\hatchedsquare}{%
+  \tikz[baseline=-0.25ex]{
+    \draw[pattern=north east lines, pattern color=mygreen, thin]
+      (0,0) rectangle (1.2ex, 1.2ex);
+  }%
+}
+
+% Mes petites commandes
+\newcommand{\Mq}[1]{\textbf{\textcolor{myBlue}{#1}}}
+\newcommand{\Question}[2]{\noindent\textbf{- #1\hfill \emph{\textcolor{mygrayblue}{#2}}}}
+\newcommand{\Donc}[0]{\underline{Donc:}\quad}
+\newcommand{\But}[1]{\textbf{\textcolor{mypurple}{#1}}}
+\newcommand{\Torseur}[1]{\begin{Bmatrix}#1\end{Bmatrix}}
+\newcommand{\R}[0]{\mathbb{R}}
+\newcommand{\C}[0]{\mathbb{C}}
+\newcommand{\N}[0]{\mathbb{N}}
+\newcommand{\E}[0]{\mathbb{E}}
+\newcommand{\im}[0]{\mathrm{Im}}
+\newcommand{\PP}[0]{\mathbb{P}}
+\newcommand{\Cov}[0]{\mathrm{Cov}}
+\newcommand{\xeq}[1]{\xlongequal{#1}}
+
+% Formules (flemme de les enlever mes \mybox fonctionne aussi très bien)
+\newcommand{\formuler}[1]{\begin{center}\tcbox[colframe=myred, colback=white, boxrule=2pt, arc=6pt, boxsep=4pt]{#1}\end{center}}
+\newcommand{\formulev}[1]{\begin{center}\tcbox[colframe=mygreen, colback=white, boxrule=2pt, arc=6pt, boxsep=4pt]{#1}\end{center}}
+\newcommand{\formuleo}[1]{\begin{center}\tcbox[colframe=myorange, colback=white, boxrule=2pt, arc=6pt, boxsep=4pt]{#1}\end{center}}
+\newcommand{\formulen}[1]{\begin{center}\tcbox[colframe=mygray, colback=white, boxrule=2pt, arc=6pt, boxsep=4pt]{#1}\end{center}}
+\newcommand{\formulep}[1]{\begin{center}\tcbox[colframe=mypink, colback=white, boxrule=2pt, arc=6pt, boxsep=4pt]{#1}\end{center}}
+
+% miniboxes  (defi, prop, voc, thm) + methodo !
+\newcommand{\mm@minibox}[4]{%
+  \begin{tcolorbox}[
+    enhanced, colback=white, colframe=#2!80, boxrule=1.2pt, arc=3pt,
+    width=\ifdim\linewidth<\textwidth 0.96\linewidth\else 0.90\linewidth\fi,
+    center,
+    attach boxed title to top left={xshift=10pt, yshift=-8pt},
+    boxed title style={colback=white, colframe=white, boxrule=0pt,
+      left=3pt, right=3pt, top=0pt, bottom=0pt},
+    title={\small\sffamily\bfseries\color{#2!30!black}#3\ifblank{#4}{}{~: #4}},
+    top=4pt, bottom=4pt, left=6pt, right=6pt
+  ]
+    \footnotesize #1%
+  \end{tcolorbox}%
+}
+\newcommand{\defi}[2]{\mm@minibox{#2}{mygreen}{Définition}{#1}}
+\newcommand{\thm}[2]{\mm@minibox{#2}{myhardred}{Théorème}{#1}}
+\newcommand{\prop}[2]{\mm@minibox{#2}{myred}{Propriété}{#1}}
+\newcommand{\voc}[2]{\mm@minibox{#2}{mypurple}{Vocabulaire}{#1}}
+\newcommand{\methodo}[2]{\mm@minibox{#2}{myorange}{Méthodologie}{#1}}
+
+% prog / progSQL (memes themes que lcpackage,la taille s'adapte aux cases) ---
+\newcommand{\mmcodefont}{\fontsize{6.5pt}{8pt}\ttfamily}
+\newtcblisting{prog}[2][]{%
+  width=\linewidth, center,
+  colframe=pyFrameColor, colback=boxbg, coltitle=white,
+  boxrule=1.2pt, rounded corners, arc=4pt,
+  fonttitle=\sffamily\bfseries\footnotesize, halign title=center,
+  title={#2},
+  left=3pt, right=3pt, top=2pt, bottom=2pt,
+  #1,
+  listing only,
+  listing options={
+    language=Python, inputencoding=utf8,
+    literate={é}{{\'e}}1 {É}{{\'E}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ç}{{\c{c}}}1 {ù}{{\`u}}1 {î}{{\^i}}1 {ô}{{\^o}}1,
+    extendedchars=true, breaklines=true,
+    basicstyle=\color{myText}\mmcodefont,
+    keywordstyle=\color{myKeyword}\bfseries,
+    morekeywords={import, from, as, def, return, class, pass, if, elif, else, while, for, in, and, or, not, True, False, None},
+    emph={numpy, np, matplotlib, plt, scipy, array, linspace, plot, show, figure, polyfit, print, append, len, range},
+    emphstyle=\color{myFunction}\bfseries,
+    commentstyle=\color{myComment}\itshape,
+    stringstyle=\color{myString},
+    identifierstyle=\color{myText},
+    showstringspaces=false,
+    numbers=left, numberstyle=\tiny\color{myLineNumbers}, numbersep=6pt, xleftmargin=10pt,
+  },
+}
+
+\newtcblisting{progSQL}[2][]{%
+  width=\linewidth, center,
+  colframe=boxheader, colback=boxbg, coltitle=white,
+  boxrule=1.2pt, rounded corners, arc=4pt,
+  fonttitle=\sffamily\bfseries\footnotesize, halign title=center,
+  title={#2},
+  left=3pt, right=3pt, top=2pt, bottom=2pt,
+  #1,
+  listing only,
+  listing options={%
+    language=SQL, inputencoding=utf8,
+    literate={é}{{\'e}}1 {É}{{\'E}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ç}{{\c{c}}}1 {ù}{{\`u}}1 {î}{{\^i}}1 {ô}{{\^o}}1,
+    extendedchars=true, breaklines=true,
+    basicstyle=\color{white}\mmcodefont,
+    keywordstyle=\color{sqlKeyword}\bfseries,
+    morekeywords={SELECT,FROM,WHERE,JOIN,ON,GROUP,BY,ORDER,ASC,DESC,
+      REFERENCES, TEXT, INT, PRIMARY, KEY, AUTO_INCREMENT, VARCHAR, BOOLEAN},
+    emph={COUNT, SUM, AVG, MAX, MIN}, emphstyle=\color{sqlKeyword}\bfseries,
+    commentstyle=\color{sqlComment}\itshape,
+    stringstyle=\color{sqlString},
+    identifierstyle=\color{white},
+    showstringspaces=false,
+    numbers=left, numberstyle=\tiny\color{myLineNumbers}, numbersep=6pt, xleftmargin=10pt,
+  },
+}
+
+% Un bloc verbatim (prog, progSQL) ne peut pas etre dans l'argument d'une case.
+% On le range donc dans une boite nommee, AVANT la carte, puis on l'appelle avec \mmuse.
+%   \begin{mmcode}{nom}[largeur]  \begin{prog}{Titre} ... \end{prog}  \end{mmcode}
+%   ... \section{..}{ texte \mmuse{nom} }
+\newenvironment{mmcode}[1]
+  {\@ifnextchar[{\mm@code@begin{#1}}{\mm@code@begin{#1}[5.4cm]}}
+  {\endminipage\endlrbox}
+\def\mm@code@begin#1[#2]{%
+  \ifcsname mm@sv@#1\endcsname\else
+    \expandafter\newsavebox\csname mm@sv@#1\endcsname
+  \fi
+  \expandafter\lrbox\csname mm@sv@#1\endcsname
+  \minipage{#2}\sffamily\raggedright
+}
+\newcommand{\mmuse}[1]{\expandafter\usebox\csname mm@sv@#1\endcsname}
+
+% pdf to svg
+\LetLtxMacro{\oldincludegraphics}{\includegraphics}
+\renewcommand{\includegraphics}[2][]{%
+  \IfEndWith{#2}{.svg}{%
+    \StrSubstitute{#2}{.svg}{}[\NoSvgExt]%
+    \includesvg[#1]{\NoSvgExt}%
+  }{%
+    \oldincludegraphics[#1]{#2}%
+  }%
+}
+
+% Styles TikZ de la carte mentale (made by Claude)
+\tikzset{
+  mm/root/.style={
+    rectangle, rounded corners=6pt,
+    draw=mygray!55, line width=2.4pt,
+    fill=mygray!10,
+    font=\sffamily\bfseries\LARGE,
+    text=mygray!80,
+    align=center,
+    inner xsep=14pt, inner ysep=10pt
+  },
+  mm/titlelabel/.style={
+    font=\sffamily\bfseries\small,
+    text=#1!85!black,
+    align=center,
+    rounded corners=4pt,
+    inner xsep=4.5pt, inner ysep=2.5pt,
+    fill=white, fill opacity=0.84, text opacity=1,
+    draw=none,
+    preaction={draw=white, solid, draw opacity=0.28, line width=4pt, line join=round},
+    preaction={draw=white, solid, draw opacity=0.14, line width=8pt, line join=round}
+  },
+  mm/box/.style={
+    rectangle, sharp corners,
+    draw=none, fill=#1!10,
+    font=\footnotesize\sffamily, text=black, align=left,
+    inner xsep=7pt, inner ysep=6pt
+  },
+  mm/subbox/.style={
+    rectangle, sharp corners,
+    draw=none, fill=#1!8,
+    font=\footnotesize\sffamily, text=black, align=left,
+    inner xsep=6pt, inner ysep=5pt
+  },
+  mm/subsubbox/.style={
+    rectangle, sharp corners,
+    draw=none, fill=#1!6,
+    font=\footnotesize\sffamily, text=black, align=left,
+    inner xsep=5.5pt, inner ysep=4.5pt
+  },
+  mm/rem/.style={
+    font=\scriptsize\sffamily\itshape,
+    text=mmgray,
+    align=center,
+    inner sep=2pt
+  },
+  mm/remarrow/.style={
+    draw=mmgray,
+    dash pattern=on 3.5pt off 2.5pt,
+    line width=0.95pt,
+    >={Stealth[length=4.5pt, width=3.5pt]},
+    ->,
+    shorten >=2pt, shorten <=1pt
+  },
+  mm/branch/.style={
+    draw=#1!90!black, line width=2pt
+  },
+  mm/subbranch/.style={
+    draw=#1!85!black, line width=1.4pt, rounded corners=6pt
+  },
+  mm/subsubbranch/.style={
+    draw=#1!75!black, line width=1.1pt, rounded corners=5pt
+  },
+  mm/cadre/.style={
+    rectangle, rounded corners=4pt,
+    draw=#1!80, line width=1.3pt, fill=white,
+    font=\footnotesize\sffamily, text=black, align=left,
+    inner xsep=8pt, inner ysep=8pt
+  },
+  mm/cadretitle/.style={
+    font=\sffamily\bfseries\small, text=#1!30!black,
+    fill=white, inner xsep=3pt, inner ysep=1pt, anchor=west
+  },
+  mm/link/.style={
+    draw=mmgray,
+    dash pattern=on 3.5pt off 2.5pt,
+    line width=0.95pt,
+    >={Stealth[length=4.5pt, width=3.5pt]},
+    font=\scriptsize\sffamily, text=mmgray,
+    shorten >=2pt, shorten <=1pt
+  },
+  mm/linklabel/.style={
+    font=\scriptsize\sffamily,
+    text=mmgray,
+    align=center,
+    rounded corners=3pt,
+    inner xsep=3pt, inner ysep=2pt,
+    fill=white, fill opacity=0.84, text opacity=1,
+    draw=none,
+    preaction={draw=white, solid, draw opacity=0.28, line width=3pt, line join=round},
+    preaction={draw=white, solid, draw opacity=0.14, line width=6pt, line join=round}
+  }
+}
+
+% --- Moteur automatique de carte mentale ---  (made by Claude)
+\ExplSyntaxOn
+\int_new:N \g_mm_sec_int
+\int_new:N \g_mm_auto_id_int
+\int_new:N \g_mm_box_int
+\int_new:N \l_mm_idx_int
+\int_new:N \l_mm_n_sec_int
+\int_new:N \l_mm_n_sub_int
+\int_new:N \l_mm_n_subsub_int
+
+\fp_new:N \l_mm_angle_fp
+\fp_new:N \l_mm_cos_fp
+\fp_new:N \l_mm_sin_fp
+\fp_new:N \l_mm_x_fp
+\fp_new:N \l_mm_y_fp
+\fp_new:N \l_mm_t_fp
+\fp_new:N \l_mm_total_h_fp
+\fp_new:N \l_mm_cury_fp
+\fp_new:N \l_mm_subh_fp
+\fp_new:N \l_mm_suby_fp
+\fp_new:N \l_mm_subx_fp
+\fp_new:N \l_mm_subsub_total_h_fp
+\fp_new:N \l_mm_slot_h_fp
+\fp_new:N \l_mm_subsubh_fp
+\fp_new:N \l_mm_subsub_cury_fp
+\fp_new:N \l_mm_subsub_dy_fp
+\fp_new:N \l_mm_rem_y_fp
+\fp_new:N \l_mm_scale_fp
+\box_new:N \l_mm_pic_box
+
+% Reglages globaux (modifiables avec \mmsetup)
+\dim_new:N \g_mm_secw_dim
+\dim_new:N \g_mm_subw_dim
+\dim_new:N \g_mm_subsubw_dim
+\dim_new:N \g_mm_cadrew_dim
+\dim_gset:Nn \g_mm_secw_dim { 5.8cm }
+\dim_gset:Nn \g_mm_subw_dim { 5.4cm }
+\dim_gset:Nn \g_mm_subsubw_dim { 4.4cm }
+\dim_gset:Nn \g_mm_cadrew_dim { 5.6cm }
+\fp_new:N \g_mm_rx_fp
+\fp_new:N \g_mm_ry_fp
+\fp_new:N \g_mm_fill_fp
+\fp_gset:Nn \g_mm_rx_fp { 6.2 }
+\fp_gset:Nn \g_mm_ry_fp { 4.6 }
+\fp_gset:Nn \g_mm_fill_fp { 0.94 }
+
+\keys_define:nn { mindmap }
+  {
+    secwidth    .dim_gset:N = \g_mm_secw_dim,
+    subwidth    .dim_gset:N = \g_mm_subw_dim,
+    subsubwidth .dim_gset:N = \g_mm_subsubw_dim,
+    cadrewidth  .dim_gset:N = \g_mm_cadrew_dim,
+    rx          .fp_gset:N  = \g_mm_rx_fp,
+    ry          .fp_gset:N  = \g_mm_ry_fp,
+    fill        .fp_gset:N  = \g_mm_fill_fp,
+  }
+\NewDocumentCommand{\mmsetup}{ m } { \keys_set:nn { mindmap } {#1} }
+
+% Cadres libres
+\seq_new:N \g_mm_cadre_seq
+\prop_new:N \g_mm_cadre_color_prop
+\prop_new:N \g_mm_cadre_title_prop
+\prop_new:N \g_mm_cadre_box_prop
+\prop_new:N \g_mm_cadre_x_prop
+\prop_new:N \g_mm_cadre_y_prop
+\tl_new:N \g_mm_cadre_raw_tl
+\tl_new:N \l_mm_cid_tl
+\tl_new:N \l_mm_ccol_tl
+\tl_new:N \l_mm_cx_tl
+\tl_new:N \l_mm_cy_tl
+\seq_new:N \l_mm_cfront_seq
+\seq_new:N \l_mm_cxy_seq
+\seq_new:N \l_mm_cpart_seq
+
+\tl_new:N \g_mm_title_tl
+\tl_new:N \g_mm_title_id_tl
+\tl_new:N \g_mm_color_tl
+\tl_new:N \g_mm_links_tl
+\tl_new:N \g_mm_cur_rem_tl
+
+\tl_new:N \l_mm_id_tl
+\tl_new:N \l_mm_raw_id_tl
+\tl_new:N \l_mm_boxname_tl
+\tl_new:N \l_mm_sublist_tl
+\tl_new:N \l_mm_subsublist_tl
+\tl_new:N \l_mm_color_tl
+\tl_new:N \l_mm_title_tl
+\tl_new:N \l_mm_rem_tl
+\tl_new:N \l_mm_side_tl
+\tl_new:N \l_mm_sub_id_tl
+\tl_new:N \l_mm_sub_box_tl
+\tl_new:N \l_mm_subsub_id_tl
+\tl_new:N \l_mm_subsub_box_tl
+\tl_new:N \l_mm_anchor_tl
+\tl_new:N \l_mm_out_anchor_tl
+\tl_new:N \l_mm_dir_tl
+\tl_new:N \l_mm_last_sub_tl
+\tl_new:N \l_mm_rem_target_tl
+\tl_new:N \l_mm_link_a_tl
+\tl_new:N \l_mm_link_b_tl
+\tl_new:N \l_mm_link_arrow_tl
+\tl_new:N \l_mm_scale_tl
+
+\seq_new:N \g_mm_sec_seq
+\seq_new:N \g_mm_tmp_sub_seq
+\seq_new:N \g_mm_tmp_subsub_seq
+\seq_new:N \l_mm_arg_seq
+\seq_new:N \l_mm_sub_seq
+\seq_new:N \l_mm_subsub_seq
+
+\prop_new:N \g_mm_sec_color_prop
+\prop_new:N \g_mm_sec_title_prop
+\prop_new:N \g_mm_sec_box_prop
+\prop_new:N \g_mm_sec_rem_prop
+\prop_new:N \g_mm_sec_sublist_prop
+\prop_new:N \g_mm_sub_box_prop
+\prop_new:N \g_mm_sub_sublist_prop
+\prop_new:N \g_mm_subsub_box_prop
+
+\cs_new_protected:Nn \__mm_next_id:Nn
+  {
+    \tl_set:Nx #1 {#2}
+    \tl_if_blank:VT #1
+      {
+        \int_gincr:N \g_mm_auto_id_int
+        \tl_set:Nx #1 { mmnode \int_use:N \g_mm_auto_id_int }
+      }
+  }
+
+\cs_new_protected:Nn \__mm_measure_subsubs:
+  {
+    \prop_get:NVN \g_mm_sub_sublist_prop \l_mm_sub_id_tl \l_mm_subsublist_tl
+    \fp_set:Nn \l_mm_subsub_total_h_fp { 0 }
+    \int_zero:N \l_mm_n_subsub_int
+    \tl_if_blank:VF \l_mm_subsublist_tl
+      {
+        \seq_set_split:NnV \l_mm_subsub_seq {,} \l_mm_subsublist_tl
+        \int_set:Nn \l_mm_n_subsub_int { \seq_count:N \l_mm_subsub_seq }
+        \int_step_inline:nn { \l_mm_n_subsub_int }
+          {
+            \tl_set:Nx \l_mm_subsub_id_tl { \seq_item:Nn \l_mm_subsub_seq {##1} }
+            \prop_get:NVN \g_mm_subsub_box_prop \l_mm_subsub_id_tl \l_mm_subsub_box_tl
+            \fp_add:Nn \l_mm_subsub_total_h_fp
+              {
+                \dim_to_fp:n { \box_ht:c { \l_mm_subsub_box_tl } }
+                + \dim_to_fp:n { \box_dp:c { \l_mm_subsub_box_tl } }
+                + 9
+              }
+            \int_compare:nNnT {##1} < { \l_mm_n_subsub_int }
+              { \fp_add:Nn \l_mm_subsub_total_h_fp { 7 } }
+          }
+      }
+  }
+
+\cs_new_protected:Nn \__mm_measure_subs:
+  {
+    \seq_set_split:NnV \l_mm_sub_seq {,} \l_mm_sublist_tl
+    \int_set:Nn \l_mm_n_sub_int { \seq_count:N \l_mm_sub_seq }
+    \fp_set:Nn \l_mm_total_h_fp { 0 }
+    \int_step_inline:nn { \l_mm_n_sub_int }
+      {
+        \tl_set:Nx \l_mm_sub_id_tl { \seq_item:Nn \l_mm_sub_seq {##1} }
+        \prop_get:NVN \g_mm_sub_box_prop \l_mm_sub_id_tl \l_mm_sub_box_tl
+        \fp_set:Nn \l_mm_subh_fp
+          {
+            \dim_to_fp:n { \box_ht:c { \l_mm_sub_box_tl } }
+            + \dim_to_fp:n { \box_dp:c { \l_mm_sub_box_tl } }
+            + 10
+          }
+        \__mm_measure_subsubs:
+        \fp_set:Nn \l_mm_slot_h_fp { max(\l_mm_subh_fp, \l_mm_subsub_total_h_fp) }
+        \fp_add:Nn \l_mm_total_h_fp { \l_mm_slot_h_fp }
+        \int_compare:nNnT {##1} < { \l_mm_n_sub_int }
+          { \fp_add:Nn \l_mm_total_h_fp { 9 } }
+      }
+  }
+
+\cs_new_protected:Nn \__mm_draw_subsubs:
+  {
+    \fp_set:Nn \l_mm_subsub_cury_fp { \l_mm_suby_fp + \l_mm_subsub_total_h_fp / 2 }
+    \coordinate~(\l_mm_sub_id_tl _subfork)~at~
+      ($(\l_mm_sub_id_tl.\l_mm_out_anchor_tl)+(\l_mm_dir_tl 0.35cm,0)$);
+    \int_compare:nNnT { \l_mm_n_subsub_int } > { 1 }
+      {
+        \draw[mm/subsubbranch=\l_mm_color_tl]~
+          (\l_mm_sub_id_tl.\l_mm_out_anchor_tl)--(\l_mm_sub_id_tl _subfork);
+      }
+    \int_step_inline:nn { \l_mm_n_subsub_int }
+      {
+        \tl_set:Nx \l_mm_subsub_id_tl { \seq_item:Nn \l_mm_subsub_seq {##1} }
+        \prop_get:NVN \g_mm_subsub_box_prop \l_mm_subsub_id_tl \l_mm_subsub_box_tl
+        \fp_set:Nn \l_mm_subsubh_fp
+          {
+            \dim_to_fp:n { \box_ht:c { \l_mm_subsub_box_tl } }
+            + \dim_to_fp:n { \box_dp:c { \l_mm_subsub_box_tl } }
+            + 9
+          }
+        \fp_set:Nn \l_mm_subsub_dy_fp { \l_mm_subsub_cury_fp - \l_mm_subsubh_fp / 2 - \l_mm_suby_fp }
+        \fp_add:Nn \l_mm_subsub_cury_fp { -\l_mm_subsubh_fp - 7 }
+        \node[mm/subsubbox=\l_mm_color_tl, anchor=\l_mm_anchor_tl]~(\l_mm_subsub_id_tl)~
+          at~($(\l_mm_sub_id_tl.\l_mm_out_anchor_tl)+(\l_mm_dir_tl 0.7cm, \fp_to_decimal:N \l_mm_subsub_dy_fp pt)$)~
+          { \box_use_drop:c { \l_mm_subsub_box_tl } };
+        \draw[draw=\l_mm_color_tl!80!black, line~width=2.0pt]~
+          (\l_mm_subsub_id_tl.north~\l_mm_anchor_tl)--(\l_mm_subsub_id_tl.south~\l_mm_anchor_tl);
+        \int_compare:nNnTF { \l_mm_n_subsub_int } = { 1 }
+          {
+            \draw[mm/subsubbranch=\l_mm_color_tl]~
+              (\l_mm_sub_id_tl.\l_mm_out_anchor_tl)--(\l_mm_subsub_id_tl.\l_mm_anchor_tl);
+          }
+          {
+            \draw[mm/subsubbranch=\l_mm_color_tl]~
+              (\l_mm_sub_id_tl _subfork)|-(\l_mm_subsub_id_tl.\l_mm_anchor_tl);
+          }
+      }
+  }
+
+\cs_new_protected:Nn \__mm_draw_subs:nn
+  {
+    \str_if_eq:nnTF {#2} { left }
+      {
+        \fp_set:Nn \l_mm_subx_fp { \l_mm_x_fp - 0.7 }
+        \tl_set:Nn \l_mm_anchor_tl { east }
+        \tl_set:Nn \l_mm_out_anchor_tl { west }
+        \tl_set:Nn \l_mm_dir_tl { - }
+      }
+      {
+        \fp_set:Nn \l_mm_subx_fp { \l_mm_x_fp + 0.7 }
+        \tl_set:Nn \l_mm_anchor_tl { west }
+        \tl_set:Nn \l_mm_out_anchor_tl { east }
+        \tl_set:Nn \l_mm_dir_tl { + }
+      }
+    \int_step_inline:nn { \l_mm_n_sub_int }
+      {
+        \tl_set:Nx \l_mm_sub_id_tl { \seq_item:Nn \l_mm_sub_seq {##1} }
+        \prop_get:NVN \g_mm_sub_box_prop \l_mm_sub_id_tl \l_mm_sub_box_tl
+        \fp_set:Nn \l_mm_subh_fp
+          {
+            \dim_to_fp:n { \box_ht:c { \l_mm_sub_box_tl } }
+            + \dim_to_fp:n { \box_dp:c { \l_mm_sub_box_tl } }
+            + 10
+          }
+        \__mm_measure_subsubs:
+        \fp_set:Nn \l_mm_slot_h_fp { max(\l_mm_subh_fp, \l_mm_subsub_total_h_fp) }
+        \fp_set:Nn \l_mm_suby_fp { \l_mm_cury_fp - \l_mm_slot_h_fp / 2 }
+        \fp_add:Nn \l_mm_cury_fp { -\l_mm_slot_h_fp - 9 }
+        \tl_set:Nx \l_mm_last_sub_tl { \l_mm_sub_id_tl }
+        \node[mm/subbox=\l_mm_color_tl, anchor=\l_mm_anchor_tl]~(\l_mm_sub_id_tl)~
+          at~(\fp_to_decimal:N \l_mm_subx_fp cm, \fp_to_decimal:N \l_mm_suby_fp pt)~
+          { \box_use_drop:c { \l_mm_sub_box_tl } };
+        \draw[draw=\l_mm_color_tl!90!black, line~width=2.6pt]~
+          (\l_mm_sub_id_tl.north~\l_mm_anchor_tl)--(\l_mm_sub_id_tl.south~\l_mm_anchor_tl);
+        \draw[mm/subbranch=\l_mm_color_tl]~(#1)|-(\l_mm_sub_id_tl.\l_mm_anchor_tl);
+        \int_compare:nNnT { \l_mm_n_subsub_int } > { 0 }
+          { \__mm_draw_subsubs: }
+      }
+    \fp_set:Nn \l_mm_rem_y_fp { \l_mm_cury_fp + 9 }
+    \tl_set:NV \l_mm_rem_target_tl \l_mm_last_sub_tl
+  }
+
+\NewDocumentCommand{\mmtitle}{ O{root} m }
+  {
+    \tl_gset:Nn \g_mm_title_id_tl {#1}
+    \tl_gset:Nn \g_mm_title_tl {#2}
+  }
+
+\NewDocumentCommand{\mmremarque}{ O{} +m }
+  {
+    \tl_gset:Nn \g_mm_cur_rem_tl {#2}
+  }
+
+\NewDocumentCommand{\mmsubsubsection}{ O{} m +m }
+  {
+    \group_begin:
+    \__mm_next_id:Nn \l_mm_id_tl {#1}
+    \int_gincr:N \g_mm_box_int
+    \tl_set:Nx \l_mm_boxname_tl { g_mm_box_ \int_use:N \g_mm_box_int _box }
+    \box_new:c { \l_mm_boxname_tl }
+    \hbox_gset:cn { \l_mm_boxname_tl }
+      {
+        \begin{minipage}{\dim_use:N \g_mm_subsubw_dim}
+          \footnotesize\sffamily\raggedright
+          \textbf{\color{\g_mm_color_tl!80!black}#2~:~}#3
+        \end{minipage}
+      }
+    \prop_gput:NVV \g_mm_subsub_box_prop \l_mm_id_tl \l_mm_boxname_tl
+    \seq_gput_right:NV \g_mm_tmp_subsub_seq \l_mm_id_tl
+    \group_end:
+    \ignorespaces
+  }
+
+\NewDocumentCommand{\mmsubsection}{ O{} m +m }
+  {
+    \group_begin:
+    \__mm_next_id:Nn \l_mm_id_tl {#1}
+    \seq_gclear:N \g_mm_tmp_subsub_seq
+    \int_gincr:N \g_mm_box_int
+    \tl_set:Nx \l_mm_boxname_tl { g_mm_box_ \int_use:N \g_mm_box_int _box }
+    \box_new:c { \l_mm_boxname_tl }
+    \hbox_gset:cn { \l_mm_boxname_tl }
+      {
+        \begin{minipage}{\dim_use:N \g_mm_subw_dim}
+          \footnotesize\sffamily\raggedright
+          \textbf{\color{\g_mm_color_tl!80!black}#2~:~}#3
+        \end{minipage}
+      }
+    \prop_gput:NVV \g_mm_sub_box_prop \l_mm_id_tl \l_mm_boxname_tl
+    \tl_set:Nx \l_mm_subsublist_tl { \seq_use:Nn \g_mm_tmp_subsub_seq {,} }
+    \prop_gput:NVV \g_mm_sub_sublist_prop \l_mm_id_tl \l_mm_subsublist_tl
+    \seq_gput_right:NV \g_mm_tmp_sub_seq \l_mm_id_tl
+    \group_end:
+  }
+
+\NewDocumentCommand{\mmsection}{ O{mygray,} m +m }
+  {
+    \group_begin:
+    \int_gincr:N \g_mm_sec_int
+    \seq_set_split:Nnn \l_mm_arg_seq {,} {#1}
+    \tl_gset:Nx \g_mm_color_tl { \seq_item:Nn \l_mm_arg_seq {1} }
+    \tl_set:Nx \l_mm_raw_id_tl { \seq_item:Nn \l_mm_arg_seq {2} }
+    \__mm_next_id:Nn \l_mm_id_tl { \l_mm_raw_id_tl }
+    \tl_gclear:N \g_mm_cur_rem_tl
+    \seq_gclear:N \g_mm_tmp_sub_seq
+    \seq_gclear:N \g_mm_tmp_subsub_seq
+    \int_gincr:N \g_mm_box_int
+    \tl_set:Nx \l_mm_boxname_tl { g_mm_box_ \int_use:N \g_mm_box_int _box }
+    \box_new:c { \l_mm_boxname_tl }
+    \hbox_gset:cn { \l_mm_boxname_tl }
+      {
+        \begin{minipage}{\dim_use:N \g_mm_secw_dim}
+          \footnotesize\sffamily\raggedright
+          #3
+        \end{minipage}
+      }
+    \seq_gput_right:NV \g_mm_sec_seq \l_mm_id_tl
+    \prop_gput:NVV \g_mm_sec_color_prop \l_mm_id_tl \g_mm_color_tl
+    \prop_gput:NVn \g_mm_sec_title_prop \l_mm_id_tl {#2}
+    \prop_gput:NVV \g_mm_sec_box_prop \l_mm_id_tl \l_mm_boxname_tl
+    \prop_gput:NVV \g_mm_sec_rem_prop \l_mm_id_tl \g_mm_cur_rem_tl
+    \tl_set:Nx \l_mm_sublist_tl { \seq_use:Nn \g_mm_tmp_sub_seq {,} }
+    \prop_gput:NVV \g_mm_sec_sublist_prop \l_mm_id_tl \l_mm_sublist_tl
+    \group_end:
+  }
+
+% --- \cadre[id, couleur, [x,y]]{Titre}{Contenu} ---
+% Lecture de l'argument optionnel : le crochet interne [x,y] termine le premier ]
+% de xparse ; on le detecte puis on "mange" le ] restant.
+\NewDocumentCommand{\cadre}{ o }
+  {
+    \IfNoValueTF {#1}
+      { \tl_gclear:N \g_mm_cadre_raw_tl \__mm_cadre_parse: }
+      {
+        \tl_gset:Nn \g_mm_cadre_raw_tl {#1}
+        % crochets imbriques : xparse peut deja les avoir equilibres ; sinon on mange le ] restant
+        \tl_if_in:NnTF \g_mm_cadre_raw_tl { [ }
+          {
+            \tl_if_in:NnTF \g_mm_cadre_raw_tl { ] }
+              { \__mm_cadre_parse: }
+              { \__mm_cadre_eat: }
+          }
+          { \__mm_cadre_parse: }
+      }
+  }
+\cs_new_protected:Npn \__mm_cadre_eat: ] { \__mm_cadre_parse: }
+
+\cs_new_protected:Nn \__mm_cadre_item:Nnn
+  {
+    % #1 = tl a remplir, #2 = seq, #3 = position
+    \int_compare:nNnT { \seq_count:N #2 } > { #3 - 1 }
+      { \tl_set:Nx #1 { \seq_item:Nn #2 {#3} } }
+  }
+
+\cs_new_protected:Npn \__mm_cadre_parse:
+  {
+    \tl_clear:N \l_mm_cid_tl
+    \tl_set:Nn \l_mm_ccol_tl { mygray }
+    \tl_set:Nn \l_mm_cx_tl { 0 }
+    \tl_set:Nn \l_mm_cy_tl { -7 }
+    \tl_if_blank:VF \g_mm_cadre_raw_tl
+      {
+        \seq_set_split:NnV \l_mm_cpart_seq { [ } \g_mm_cadre_raw_tl
+        \seq_set_split:Nnx \l_mm_cfront_seq { , } { \seq_item:Nn \l_mm_cpart_seq {1} }
+        \__mm_cadre_item:Nnn \l_mm_cid_tl  \l_mm_cfront_seq {1}
+        \__mm_cadre_item:Nnn \l_mm_ccol_tl \l_mm_cfront_seq {2}
+        \int_compare:nNnT { \seq_count:N \l_mm_cpart_seq } > { 1 }
+          {
+            \seq_set_split:Nnx \l_mm_cfront_seq { ] } { \seq_item:Nn \l_mm_cpart_seq {2} }
+            \seq_set_split:Nnx \l_mm_cxy_seq { , } { \seq_item:Nn \l_mm_cfront_seq {1} }
+            \__mm_cadre_item:Nnn \l_mm_cx_tl \l_mm_cxy_seq {1}
+            \__mm_cadre_item:Nnn \l_mm_cy_tl \l_mm_cxy_seq {2}
+          }
+      }
+    \tl_if_blank:VT \l_mm_ccol_tl { \tl_set:Nn \l_mm_ccol_tl { mygray } }
+    \__mm_cadre_store:nn
+  }
+
+\cs_new_protected:Npn \__mm_cadre_store:nn #1 #2
+  {
+    \__mm_next_id:Nn \l_mm_id_tl { \l_mm_cid_tl }
+    \int_gincr:N \g_mm_box_int
+    \tl_set:Nx \l_mm_boxname_tl { g_mm_box_ \int_use:N \g_mm_box_int _box }
+    \box_new:c { \l_mm_boxname_tl }
+    \hbox_gset:cn { \l_mm_boxname_tl }
+      {
+        \begin{minipage}{\dim_use:N \g_mm_cadrew_dim}
+          \footnotesize\sffamily\raggedright #2
+        \end{minipage}
+      }
+    \seq_gput_right:NV \g_mm_cadre_seq \l_mm_id_tl
+    \prop_gput:NVV \g_mm_cadre_color_prop \l_mm_id_tl \l_mm_ccol_tl
+    \prop_gput:NVn \g_mm_cadre_title_prop \l_mm_id_tl {#1}
+    \prop_gput:NVV \g_mm_cadre_box_prop \l_mm_id_tl \l_mm_boxname_tl
+    \prop_gput:NVV \g_mm_cadre_x_prop \l_mm_id_tl \l_mm_cx_tl
+    \prop_gput:NVV \g_mm_cadre_y_prop \l_mm_id_tl \l_mm_cy_tl
+  }
+
+\cs_new_protected:Nn \__mm_draw_cadre:n
+  {
+    \prop_get:NnN \g_mm_cadre_color_prop {#1} \l_mm_color_tl
+    \prop_get:NnN \g_mm_cadre_title_prop {#1} \l_mm_title_tl
+    \prop_get:NnN \g_mm_cadre_box_prop {#1} \l_mm_boxname_tl
+    \prop_get:NnN \g_mm_cadre_x_prop {#1} \l_mm_cx_tl
+    \prop_get:NnN \g_mm_cadre_y_prop {#1} \l_mm_cy_tl
+    \node[mm/cadre=\l_mm_color_tl,~anchor=center]~(#1)~
+      at~(\l_mm_cx_tl cm,~\l_mm_cy_tl cm)~
+      { \box_use_drop:c { \l_mm_boxname_tl } };
+    \node[mm/cadretitle=\l_mm_color_tl]~at~($(#1.north~west)+(9pt,0)$)~{\l_mm_title_tl};
+  }
+
+\NewDocumentCommand{\makeslink}{ O{} m }
+  {
+    \seq_set_split:Nnn \l_mm_arg_seq {,} {#1}
+    \tl_set:Nx \l_mm_link_a_tl { \seq_item:Nn \l_mm_arg_seq {1} }
+    \tl_set:Nx \l_mm_link_b_tl { \seq_item:Nn \l_mm_arg_seq {2} }
+    \tl_set:Nx \l_mm_link_arrow_tl { \seq_item:Nn \l_mm_arg_seq {3} }
+    \tl_if_blank:VT \l_mm_link_arrow_tl { \tl_set:Nn \l_mm_link_arrow_tl {->} }
+    \tl_if_blank:nTF {#2}
+      {
+        \tl_gput_right:Nx \g_mm_links_tl
+          {
+            \exp_not:N \draw[mm/link, \l_mm_link_arrow_tl]~
+              (\l_mm_link_a_tl)~to[bend~left=22]~
+              (\l_mm_link_b_tl);
+          }
+      }
+      {
+        \tl_gput_right:Nx \g_mm_links_tl
+          {
+            \exp_not:N \draw[mm/link, \l_mm_link_arrow_tl]~
+              (\l_mm_link_a_tl)~to[bend~left=22]~
+              node[midway, mm/linklabel]~
+              {\exp_not:n {#2}}~
+              (\l_mm_link_b_tl);
+          }
+      }
+  }
+
+\cs_new_protected:Nn \__mm_draw_section:nn
+  {
+    \prop_get:NnN \g_mm_sec_color_prop {#1} \l_mm_color_tl
+    \prop_get:NnN \g_mm_sec_title_prop {#1} \l_mm_title_tl
+    \prop_get:NnN \g_mm_sec_box_prop {#1} \l_mm_boxname_tl
+    \prop_get:NnN \g_mm_sec_rem_prop {#1} \l_mm_rem_tl
+    \prop_get:NnN \g_mm_sec_sublist_prop {#1} \l_mm_sublist_tl
+
+    \int_set:Nn \l_mm_n_sec_int { \seq_count:N \g_mm_sec_seq }
+    \fp_set:Nn \l_mm_angle_fp { 90 - (#2 - 1) * 360 / \l_mm_n_sec_int }
+    \fp_while_do:nNnn { \l_mm_angle_fp } < { 0 } { \fp_add:Nn \l_mm_angle_fp { 360 } }
+    \fp_set:Nn \l_mm_cos_fp { cosd(\l_mm_angle_fp) }
+    \fp_set:Nn \l_mm_sin_fp { sind(\l_mm_angle_fp) }
+    \fp_set:Nn \l_mm_x_fp { \g_mm_rx_fp * \l_mm_cos_fp }
+    \fp_set:Nn \l_mm_y_fp { \g_mm_ry_fp * \l_mm_sin_fp }
+
+    \tl_set:Nn \l_mm_side_tl { right }
+    \fp_compare:nTF { \l_mm_angle_fp > 65 && \l_mm_angle_fp < 115 }
+      { \tl_set:Nn \l_mm_side_tl { top } }
+      {
+        \fp_compare:nTF { \l_mm_angle_fp >= 255 && \l_mm_angle_fp <= 285 }
+          {
+            \tl_if_blank:VTF \l_mm_sublist_tl
+              { \tl_set:Nn \l_mm_side_tl { bottom } }
+              { \tl_set:Nn \l_mm_side_tl { bottomsub } }
+          }
+          {
+            \fp_compare:nTF { \l_mm_angle_fp >= 115 && \l_mm_angle_fp < 255 }
+              { \tl_set:Nn \l_mm_side_tl { left } }
+              { }
+          }
+      }
+
+    \str_case:Vn \l_mm_side_tl
+      {
+        { top }
+          {
+            \fp_set:Nn \l_mm_t_fp { 0.5 + 0.38 * \l_mm_cos_fp }
+            \coordinate~(#1_start)~at~
+              ($(\g_mm_title_id_tl.north~west)!\fp_to_decimal:N \l_mm_t_fp!(\g_mm_title_id_tl.north~east)$);
+            \node[mm/box=\l_mm_color_tl, anchor=south]~(#1)~
+              at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_eval:n { 4.0 * \l_mm_sin_fp } cm)~
+              { \box_use_drop:c { \l_mm_boxname_tl } };
+            \draw[draw=\l_mm_color_tl!90!black, line~width=2.8pt]~(#1.south~west)--(#1.south~east);
+            \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+              to[out=\fp_to_decimal:N \l_mm_angle_fp, in=-90]~
+              node[mm/titlelabel=\l_mm_color_tl, pos=0.5]~{\l_mm_title_tl}~
+              (#1.south);
+            \coordinate~(#1_rem_ref)~at~(#1.north);
+            \tl_if_blank:VF \l_mm_rem_tl
+              {
+                \node[mm/rem, above=0.65cm~of~#1_rem_ref]~(#1_rem)~
+                  {\begin{minipage}{3.6cm}\centering\scriptsize\sffamily\itshape \l_mm_rem_tl\end{minipage}};
+                \draw[mm/remarrow]~(#1_rem.south)--(#1_rem_ref);
+              }
+          }
+        { bottom }
+          {
+            \fp_set:Nn \l_mm_t_fp { 0.5 + 0.38 * \l_mm_cos_fp }
+            \coordinate~(#1_start)~at~
+              ($(\g_mm_title_id_tl.south~west)!\fp_to_decimal:N \l_mm_t_fp!(\g_mm_title_id_tl.south~east)$);
+            \node[mm/box=\l_mm_color_tl, anchor=north]~(#1)~
+              at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_eval:n { 3.8 * \l_mm_sin_fp } cm)~
+              { \box_use_drop:c { \l_mm_boxname_tl } };
+            \draw[draw=\l_mm_color_tl!90!black, line~width=2.8pt]~(#1.north~west)--(#1.north~east);
+            \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+              to[out=\fp_to_decimal:N \l_mm_angle_fp, in=90]~
+              node[mm/titlelabel=\l_mm_color_tl, pos=0.5]~{\l_mm_title_tl}~
+              (#1.north);
+            \coordinate~(#1_rem_ref)~at~(#1.south);
+            \tl_if_blank:VF \l_mm_rem_tl
+              {
+                \node[mm/rem, below=0.65cm~of~#1_rem_ref]~(#1_rem)~
+                  {\begin{minipage}{3.6cm}\centering\scriptsize\sffamily\itshape \l_mm_rem_tl\end{minipage}};
+                \draw[mm/remarrow]~(#1_rem.north)--(#1_rem_ref);
+              }
+          }
+        { bottomsub }
+          {
+            \fp_set:Nn \l_mm_t_fp { 0.5 + 0.38 * \l_mm_cos_fp }
+            \coordinate~(#1_start)~at~
+              ($(\g_mm_title_id_tl.south~west)!\fp_to_decimal:N \l_mm_t_fp!(\g_mm_title_id_tl.south~east)$);
+            \__mm_measure_subs:
+            \fp_set:Nn \l_mm_x_fp { -0.85 }
+            \fp_set:Nn \l_mm_cury_fp { -3.65 * 28.45274 }
+            \fp_set:Nn \l_mm_y_fp { \l_mm_cury_fp - \l_mm_total_h_fp / 2 }
+            \coordinate~(#1)~at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_to_decimal:N \l_mm_y_fp pt);
+            \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+              to[out=260, in=0]~
+              node[mm/titlelabel=\l_mm_color_tl, pos=0.45]~{\l_mm_title_tl}~
+              (#1);
+            \__mm_draw_subs:nn {#1} { left }
+            \coordinate~(#1_boty)~at~(0pt,\fp_to_decimal:N \l_mm_rem_y_fp pt);
+            \coordinate~(#1_rem_ref)~at~(\l_mm_last_sub_tl.south~|-~#1_boty);
+            \tl_if_blank:VF \l_mm_rem_tl
+              {
+                \node[mm/rem, below=0.65cm~of~#1_rem_ref]~(#1_rem)~
+                  {\begin{minipage}{3.6cm}\centering\scriptsize\sffamily\itshape \l_mm_rem_tl\end{minipage}};
+                \draw[mm/remarrow]~(#1_rem.north)--(#1_rem_ref);
+              }
+          }
+        { right }
+          {
+            \fp_set:Nn \l_mm_t_fp { 0.5 + 0.38 * \l_mm_sin_fp }
+            \coordinate~(#1_start)~at~
+              ($(\g_mm_title_id_tl.south~east)!\fp_to_decimal:N \l_mm_t_fp!(\g_mm_title_id_tl.north~east)$);
+            \tl_if_blank:VTF \l_mm_sublist_tl
+              {
+                \node[mm/box=\l_mm_color_tl, anchor=west]~(#1)~
+                  at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_to_decimal:N \l_mm_y_fp cm)~
+                  { \box_use_drop:c { \l_mm_boxname_tl } };
+                \draw[draw=\l_mm_color_tl!90!black, line~width=2.8pt]~(#1.north~west)--(#1.south~west);
+                \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+                  to[out=\fp_to_decimal:N \l_mm_angle_fp, in=180]~
+                  node[mm/titlelabel=\l_mm_color_tl, pos=0.48]~{\l_mm_title_tl}~
+                  (#1.west);
+                \coordinate~(#1_rem_ref)~at~(#1.south);
+              }
+              {
+                \coordinate~(#1)~at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_to_decimal:N \l_mm_y_fp cm);
+                \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+                  to[out=\fp_to_decimal:N \l_mm_angle_fp, in=180]~
+                  node[mm/titlelabel=\l_mm_color_tl, pos=0.48]~{\l_mm_title_tl}~
+                  (#1);
+                \__mm_measure_subs:
+                \fp_set:Nn \l_mm_cury_fp { \l_mm_y_fp * 28.45274 + \l_mm_total_h_fp / 2 }
+                \__mm_draw_subs:nn {#1} { right }
+                \coordinate~(#1_boty)~at~(0pt,\fp_to_decimal:N \l_mm_rem_y_fp pt);
+                \coordinate~(#1_rem_ref)~at~(\l_mm_last_sub_tl.south~|-~#1_boty);
+              }
+            \tl_if_blank:VF \l_mm_rem_tl
+              {
+                \node[mm/rem, below=0.65cm~of~#1_rem_ref]~(#1_rem)~
+                  {\begin{minipage}{3.6cm}\centering\scriptsize\sffamily\itshape \l_mm_rem_tl\end{minipage}};
+                \draw[mm/remarrow]~(#1_rem.north)--(#1_rem_ref);
+              }
+          }
+        { left }
+          {
+            \fp_set:Nn \l_mm_t_fp { 0.5 + 0.38 * \l_mm_sin_fp }
+            \coordinate~(#1_start)~at~
+              ($(\g_mm_title_id_tl.south~west)!\fp_to_decimal:N \l_mm_t_fp!(\g_mm_title_id_tl.north~west)$);
+            \tl_if_blank:VTF \l_mm_sublist_tl
+              {
+                \node[mm/box=\l_mm_color_tl, anchor=east]~(#1)~
+                  at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_to_decimal:N \l_mm_y_fp cm)~
+                  { \box_use_drop:c { \l_mm_boxname_tl } };
+                \draw[draw=\l_mm_color_tl!90!black, line~width=2.8pt]~(#1.north~east)--(#1.south~east);
+                \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+                  to[out=\fp_to_decimal:N \l_mm_angle_fp, in=0]~
+                  node[mm/titlelabel=\l_mm_color_tl, pos=0.48]~{\l_mm_title_tl}~
+                  (#1.east);
+                \coordinate~(#1_rem_ref)~at~(#1.south);
+              }
+              {
+                \coordinate~(#1)~at~(\fp_to_decimal:N \l_mm_x_fp cm, \fp_to_decimal:N \l_mm_y_fp cm);
+                \draw[mm/branch=\l_mm_color_tl]~(#1_start)~
+                  to[out=\fp_to_decimal:N \l_mm_angle_fp, in=0]~
+                  node[mm/titlelabel=\l_mm_color_tl, pos=0.48]~{\l_mm_title_tl}~
+                  (#1);
+                \__mm_measure_subs:
+                \fp_set:Nn \l_mm_cury_fp { \l_mm_y_fp * 28.45274 + \l_mm_total_h_fp / 2 }
+                \__mm_draw_subs:nn {#1} { left }
+                \coordinate~(#1_boty)~at~(0pt,\fp_to_decimal:N \l_mm_rem_y_fp pt);
+                \coordinate~(#1_rem_ref)~at~(\l_mm_last_sub_tl.south~|-~#1_boty);
+              }
+            \tl_if_blank:VF \l_mm_rem_tl
+              {
+                \node[mm/rem, below=0.65cm~of~#1_rem_ref]~(#1_rem)~
+                  {\begin{minipage}{3.6cm}\centering\scriptsize\sffamily\itshape \l_mm_rem_tl\end{minipage}};
+                \draw[mm/remarrow]~(#1_rem.north)--(#1_rem_ref);
+              }
+          }
+      }
+  }
+
+\NewDocumentEnvironment{mindmap}{}
+  {
+    \seq_gclear:N \g_mm_sec_seq
+    \seq_gclear:N \g_mm_tmp_subsub_seq
+    \seq_gclear:N \g_mm_cadre_seq
+    \tl_gclear:N \g_mm_links_tl
+    \int_gzero:N \g_mm_sec_int
+    \int_gzero:N \g_mm_auto_id_int
+    \cs_set_eq:NN \title \mmtitle
+    \cs_set_eq:NN \section \mmsection
+    \cs_set_eq:NN \subsection \mmsubsection
+    \cs_set_eq:NN \subsubsection \mmsubsubsection
+    \cs_set_eq:NN \Remarque \mmremarque
+  }
+  {
+    \hbox_set:Nn \l_mm_pic_box
+      {
+        \begin{tikzpicture}[handle~active~characters~in~nodes=false]
+          \node[mm/root]~(\g_mm_title_id_tl)~at~(0,0)~{\g_mm_title_tl};
+          \int_zero:N \l_mm_idx_int
+          \seq_map_inline:Nn \g_mm_sec_seq
+            {
+              \int_incr:N \l_mm_idx_int
+              \__mm_draw_section:nn {##1} {\int_use:N \l_mm_idx_int}
+            }
+          \seq_map_inline:Nn \g_mm_cadre_seq { \__mm_draw_cadre:n {##1} }
+          \g_mm_links_tl
+        \end{tikzpicture}
+      }
+    \fp_set:Nn \l_mm_scale_fp
+      {
+        min(
+          \g_mm_fill_fp * \dim_to_fp:n { \textwidth } / \dim_to_fp:n { \box_wd:N \l_mm_pic_box },
+          \g_mm_fill_fp * \dim_to_fp:n { \textheight } / \dim_to_fp:n { \box_ht:N \l_mm_pic_box + \box_dp:N \l_mm_pic_box }
+        )
+      }
+    \tl_set:Nx \l_mm_scale_tl { \fp_to_decimal:N \l_mm_scale_fp }
+    \vspace*{\fill}
+    \noindent\makebox[\textwidth][c]{%
+      \exp_args:NV \scalebox \l_mm_scale_tl { \box_use_drop:N \l_mm_pic_box }%
+    }
+    \vspace*{\fill}
+  }
+\ExplSyntaxOff
