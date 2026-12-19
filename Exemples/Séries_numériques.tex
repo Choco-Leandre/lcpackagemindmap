@@ -1,0 +1,94 @@
+\documentclass[10pt]{article}
+\usepackage{lcpackagemindmap}
+
+\mmsetup{secwidth=6.4cm}
+
+\begin{document}
+
+\begin{mmcode}{partielle}[5.4cm]
+\begin{prog}{Somme partielle}
+def S(u, N, a=0):
+    return sum(u(n) for n in range(a, N + 1))
+
+q = 0.5
+print(S(lambda n: q**n, 50))
+# proche de 1/(1-q) = 2
+print(S(lambda n: 1/n**2, 10**5, 1))
+# proche de pi**2/6
+\end{prog}
+\end{mmcode}
+
+\begin{mmcode}{alembert}[5.4cm]
+\begin{prog}{D'Alembert numerique}
+from math import factorial
+
+u = lambda n: 2**n / factorial(n)
+print(u(51) / u(50))
+# rapport tend vers l < 1 : cvg
+\end{prog}
+\end{mmcode}
+
+\begin{mindmap}
+
+\title[root]{Série\\numérique}
+
+\section[mypurple,voc]{Voc}{
+  \centering
+  \begin{tabular}{ccc}
+    $\displaystyle\sum_{n} u_n$ & $\displaystyle\sum_{n=0}^{N} u_n$ & $\displaystyle\sum_{n=0}^{+\infty} u_n$ \\[8pt]
+    {\color{mypurple!80!black}\textbf{Série}} &
+    {\color{mypurple!80!black}\textbf{\shortstack{Somme\\partielle}}} &
+    {\color{mypurple!80!black}\textbf{\shortstack{Somme de\\la série}}}
+  \end{tabular}
+}
+
+\section[bluegraph,dvg]{1- Divergence\\grossière}{
+  $\displaystyle\lim_{n\to+\infty} u_n \neq 0 \implies$ dvg grossièrement
+}
+
+\section[mygreen,serie_usu]{2- Séries\\usuelles}{
+  \begin{itemize}
+    \item \textbf{Géom :} $\sum_n q^n$ et $\displaystyle\sum_{n=0}^{N} q^n = \frac{1-q^{N+1}}{1-q}$
+    \iitem converge si $|q|<1$ et donc en $+\infty$ : $\frac{1}{1-q}$
+    \item \textbf{Télesc :} $\sum_n (a_{n+1}-a_n)$ et $\displaystyle\sum_{n=0}^{N}(a_{n+1}-a_n) = a_{N+1}-a_0$
+    \iitem $a_n$ doit converger pour que la série cvg
+    \item \textbf{Expo :} $\displaystyle\sum_n \frac{x^n}{n!} \to$ tjr cvgte
+    \item \textbf{Riemann :} $\displaystyle\sum_n \frac{1}{n^\alpha} \to$ cvg $\iff \alpha>1$
+    \item \textbf{Géom dériv :} $\displaystyle\sum_{n=1}^{+\infty} nq^{n-1} = \frac{1}{(1-q)^2}$
+    \iitem converge si $|q|<1$
+    \item \textbf{Géom int :} $\displaystyle\sum_{n=1}^{+\infty} \frac{q^n}{n} = -\ln(1-q)$
+    \iitem converge si $q \in [-1,1[$
+  \end{itemize}
+  \Remarque{À essayer de réécrire des fois\\[3pt] On peut jouer sur la \textbf{linéarité} pour les ressortir}
+}
+
+\section[orangegraph,serie_cst]{3- Série à\\termes cst}{
+  \subsection[cstp]{CSTP}{On applique un CSTP (de préf. $\sim$, sinon $\le$ / $o$ / $\mathcal{O}$)}
+  \subsection[dalembert]{D'Alembert}{Si $u_n>0$, on applique d'Alembert :
+    $\dfrac{u_{n+1}}{u_n}\xrightarrow[n\to+\infty]{}\ell$.\\
+    $\ell<1 \implies$ cvg \quad $\ell>1 \implies$ dvg}
+  \subsection[comp]{Comp. série/int}{Sinon, \textbf{comp. série/int} : continue, positive, décroissante,
+    encadrement intégrale, somme/Chasles, calcul, division par l'équivalent, gendarmes}
+}
+
+\section[yellowgraph,cvg_abs]{4- Cvg abs}{
+  $\displaystyle\sum_n |u_n|$ et on montre sa cvg abs
+}
+
+\section[redgraph,crit_spe]{5- Crit. spé.\\Sér. alt.}{
+  Si une suite à \textbf{termes positifs} est \textbf{décroissante}
+  (ou $\le 0$ et croissante), et $\to 0$ :\\
+  $\displaystyle\sum_n (-1)^n u_n$ cvg \quad \u{redgraph}{et}\\[3pt]
+  $\displaystyle 0 \le \sum_{n=a}^{+\infty} (-1)^n u_n \le u_a$
+}
+
+\makeslink[cvg_abs,crit_spe,->]{}
+\makeslink[cvg_abs,cstp,->]{}
+
+\cadre[py1, mypink, [7.4,-10.2]]{6- Python : sommes partielles}{\mmuse{partielle}}
+\cadre[py2, mypink, [-11,-5.6]]{6- Python : d'Alembert}{\mmuse{alembert}}
+\makeslink[serie_usu,py1,->]{}
+\makeslink[dalembert,py2,->]{}
+
+\end{mindmap}
+\end{document}
